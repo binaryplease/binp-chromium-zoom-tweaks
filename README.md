@@ -1,7 +1,8 @@
-# binp-brave-zoom-tweaks
+# binp-chromium-zoom-tweaks
 
-A small Chromium/Brave extension (Manifest V3) that fixes two annoyances with
-page zoom:
+A small Chromium extension (Manifest V3) that fixes two annoyances with page
+zoom. Works in any Chromium-based browser — Chrome, Brave, Edge, Vivaldi,
+Opera, Arc:
 
 - **No Ctrl/Cmd + scroll zoom** — cancels accidental page zoom from
   `Ctrl`/`Cmd` + mouse-wheel. The native `Ctrl` `+`/`-` keyboard shortcuts
