@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Zoom Tweaks (No Ctrl+Scroll, Per-Tab Zoom)",
-  "version": "1.1.0",
-  "description": "Blocks Ctrl/Cmd + mouse-wheel page zoom, and scopes page zoom to each tab instead of the whole domain.",
+  "version": "1.2.0",
+  "description": "Blocks Ctrl/Cmd + scroll zoom except on sites that handle Ctrl+scroll themselves; scopes zoom to each tab.",
   "permissions": ["tabs"],
   "host_permissions": ["<all_urls>"],
   "background": {
@@ -14,7 +14,7 @@
       "all_frames": true,
       "match_about_blank": true,
       "run_at": "document_start",
-      "js": ["content.js"]
+      "js": ["ctrl-wheel-guard.js", "content.js"]
     }
   ]
 }
