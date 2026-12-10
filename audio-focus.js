@@ -106,9 +106,26 @@ function planRestore(tabs, silencedStack) {
 }
 
 // Entry point for one tab event. `tabEvent` is either
-// `{ kind: "updated", tabId, changeInfo }` or `{ kind: "removed", tabId }`;
-// `tabs` is the snapshot taken after the event.
-function planAudioFocus({ tabs, tabEvent, silencedStack, extensionId }) {
+// `{ kind: "updated", tabId, changeInfo }`, `{ kind: "removed", tabId }`, or
+// `{ kind: "settingsChanged" }`; `tabs` is the snapshot taken after the event.
+//
+// `excludedTabIds` are tabs whose site has "Audio focus" switched off. They
+// are left out of every decision: the extension never mutes them, and their
+// audio never mutes other tabs. An excluded tab that this extension muted
+// before its site was switched off is unmuted.
+function planAudioFocus({ tabs, tabEvent, silencedStack, extensionId, excludedTabIds = [] }) {
+  const includedTabs = tabs.filter((tab) => !excludedTabIds.includes(tab.id));
+  const releasedTabIds = tabs
+    .filter((tab) => excludedTabIds.includes(tab.id) && isMutedByExtension(tab, extensionId))
+    .map((tab) => tab.id);
+  const focusPlan = planIncludedTabs(includedTabs, tabEvent, silencedStack, extensionId);
+  return {
+    ...focusPlan,
+    tabIdsToUnmute: [...releasedTabIds, ...focusPlan.tabIdsToUnmute],
+  };
+}
+
+function planIncludedTabs(tabs, tabEvent, silencedStack, extensionId) {
   const reconciledStack = reconcileSilencedStack(tabs, silencedStack, extensionId);
   if (tabEvent.kind === "updated") {
     const updatedTab = tabs.find((tab) => tab.id === tabEvent.tabId);

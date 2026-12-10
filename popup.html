@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Zoom Tweaks: switches for this site</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <p class="label" id="site-label">Tweaks for the site</p>
+      <h1 id="site-name">…</h1>
+    </header>
+
+    <ul class="tweaks">
+      <li>
+        <label class="tweak">
+          <span class="tweak-text">
+            <span class="tweak-name">No Ctrl/Cmd + scroll zoom</span>
+            <span class="tweak-description">Ctrl/Cmd + wheel does not zoom the page.</span>
+          </span>
+          <input type="checkbox" role="switch" data-tweak-id="ctrlWheelGuard" checked disabled />
+        </label>
+      </li>
+      <li>
+        <label class="tweak">
+          <span class="tweak-text">
+            <span class="tweak-name">Per-tab zoom</span>
+            <span class="tweak-description">Zoom applies to this tab only, not to every tab of the site.</span>
+          </span>
+          <input type="checkbox" role="switch" data-tweak-id="perTabZoom" checked disabled />
+        </label>
+      </li>
+      <li>
+        <label class="tweak">
+          <span class="tweak-text">
+            <span class="tweak-name">Audio focus</span>
+            <span class="tweak-description">Audio here mutes other tabs, and audio elsewhere mutes this site.</span>
+          </span>
+          <input type="checkbox" role="switch" data-tweak-id="audioFocus" checked disabled />
+        </label>
+      </li>
+    </ul>
+
+    <p id="status" class="status" role="status"></p>
+
+    <script src="site-settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

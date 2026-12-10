@@ -1,0 +1,148 @@
+:root {
+  color-scheme: light dark;
+  --text: #1c1d21;
+  --text-muted: #5f636b;
+  --surface: #ffffff;
+  --line: #e1e3e8;
+  --switch-off: #b9bdc6;
+  --switch-on: #2f6fde;
+  --focus-ring: #2f6fde;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e8e9ec;
+    --text-muted: #a2a6ae;
+    --surface: #202226;
+    --line: #34373d;
+    --switch-off: #555a63;
+    --switch-on: #5b8ff0;
+    --focus-ring: #8db2f5;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 320px;
+  margin: 0;
+  padding: 14px 16px 12px;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--surface);
+}
+
+header {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.label {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+h1 {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tweaks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tweaks li + li {
+  border-top: 1px solid var(--line);
+}
+
+.tweak {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.tweak:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.tweak:has(input:disabled) .tweak-text {
+  opacity: 0.55;
+}
+
+.tweak-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tweak-name {
+  font-weight: 600;
+}
+
+.tweak-description {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* The checkbox is drawn as a switch: a track with a sliding knob. */
+input[role="switch"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--switch-off);
+  cursor: inherit;
+  transition: background-color 120ms ease;
+}
+
+input[role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 120ms ease;
+}
+
+input[role="switch"]:checked {
+  background: var(--switch-on);
+}
+
+input[role="switch"]:checked::after {
+  transform: translateX(14px);
+}
+
+input[role="switch"]:disabled {
+  opacity: 0.5;
+}
+
+input[role="switch"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.status:empty {
+  display: none;
+}

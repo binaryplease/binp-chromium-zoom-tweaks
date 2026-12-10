@@ -21,6 +21,10 @@
 //
 // Content scripts and page scripts see the same DOM event, so the isolated
 // world reads the page's `defaultPrevented` state directly.
+//
+// Per-site switch: `isEnabled` is read on every event. When it returns false
+// the blocker leaves every event alone and the browser zooms as it would
+// without the extension.
 
 function isZoomGesture(wheelEvent) {
   return Boolean(wheelEvent.ctrlKey || wheelEvent.metaKey);
@@ -34,14 +38,14 @@ function shouldBlockBrowserZoom(wheelEvent) {
   return isZoomGesture(wheelEvent) && !pageHandlesZoomGesture(wheelEvent);
 }
 
-function installCtrlWheelGuard(windowTarget) {
+function installCtrlWheelGuard(windowTarget, { isEnabled = () => true } = {}) {
   // Chromium treats wheel listeners on window/document/body as passive unless
   // told otherwise; the blocker has to be able to cancel the event.
   const BLOCKER_OPTIONS = { passive: false, capture: false };
   const REORDER_OPTIONS = { passive: true, capture: true };
 
   function blockUnhandledBrowserZoom(wheelEvent) {
-    if (shouldBlockBrowserZoom(wheelEvent)) {
+    if (isEnabled() && shouldBlockBrowserZoom(wheelEvent)) {
       wheelEvent.preventDefault();
     }
   }

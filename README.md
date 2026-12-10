@@ -10,16 +10,53 @@ Chromium-based browser — Chrome, Brave, Edge, Vivaldi, Opera, Arc:
   below. The native `Ctrl` `+`/`-` keyboard shortcuts still work.
 - **Per-tab zoom** — scopes zoom to the individual tab instead of the whole
   origin, so zooming one tab no longer changes every other tab on the same
-  domain. This applies on every site.
+  domain.
 - **Audio focus** — when a tab plays audio and you start audio in another
   tab, the extension mutes the first tab. When the other tab stops (paused,
   ended, navigated away, muted by hand, or closed), the first tab is unmuted
   again. See below.
 
+All three tweaks are on for every website by default. Each one can be
+switched off for a single website; see "Per-site switches".
+
+## Per-site switches
+
+Since 1.4.0 the extension's toolbar button opens a popup for the website in
+the active tab. The popup shows the website's hostname and one on/off switch
+per tweak. Pin the extension in the browser's extensions menu to keep the
+button in the toolbar.
+
+- A website is the hostname of the page in the address bar.
+  `www.example.com` and `example.com` are two websites, and a switch applies
+  to every page of its hostname. There are no settings per path.
+- The switches of one website are independent of each other and of every
+  other website. Switching a tweak back on for a website restores the
+  default for it.
+- Frames (embedded videos, maps, ads) follow the website in the address bar,
+  not their own origin.
+- Pages without a hostname (`chrome://` pages, the new-tab page, `file://`
+  without a host) are not a website. The popup shows the switches disabled
+  there, with the reason.
+- The settings are stored in `chrome.storage.local` on this device. They
+  survive a browser restart and are not synced to other devices.
+- A change applies to open tabs of the website right away; reloading is not
+  needed.
+
+What each switch does when it is off for a website:
+
+- **No Ctrl/Cmd + scroll zoom** off: Ctrl/Cmd + wheel zooms the page, as it
+  does without the extension.
+- **Per-tab zoom** off: the website's tabs use Chromium's default zoom scope
+  (per origin), so zooming one of its tabs zooms all of them.
+- **Audio focus** off: the website's tabs are left out of audio focus. The
+  extension does not mute them, and their audio does not mute other tabs. A
+  tab of the website that the extension muted before is unmuted.
+
 ## Audio focus
 
 Since 1.3.0 only the tab whose audio started last is heard. The feature is
-always on; there is nothing to configure.
+on for every website unless you switch "Audio focus" off for a website in the
+popup (see "Per-site switches").
 
 - The extension mutes the tab. It does not pause the media: the muted tab
   keeps playing silently, and it continues with sound at its current
@@ -41,11 +78,11 @@ switch to it.
 
 Since 1.2.0 the extension detects automatically whether a website handles
 Ctrl+scroll itself and leaves the gesture to that website. Canvas apps, maps,
-whiteboards and design tools keep their own Ctrl+scroll zoom. There is nothing
-to configure and no per-site toggle.
+whiteboards and design tools keep their own Ctrl+scroll zoom without any
+setting. For a website where the detection does not help, switch "No Ctrl/Cmd
++ scroll zoom" off in the popup (see "Per-site switches").
 
-**Shipped path: feature detection.** The per-host toggle was not needed,
-because detection works from an MV3 content script:
+**Feature detection.** Detection works from an MV3 content script:
 
 - A website that implements Ctrl+scroll has to call `preventDefault()` on the
   wheel event, otherwise the browser zooms the page on top of the website's
@@ -66,6 +103,10 @@ event without calling `preventDefault()` keeps the event from reaching the
 extension's `window` listener. On such a page the browser zooms, as it would
 without the extension.
 
+Before the per-site setting is read from storage, which takes a few
+milliseconds after the page starts loading, the guard runs with its default
+(on).
+
 ## Install (unpacked)
 
 1. Open `brave://extensions` (or `chrome://extensions`).
@@ -75,12 +116,21 @@ without the extension.
 ## Files
 
 - `manifest.json` — MV3 manifest.
+- `site-settings.js` — the per-site switches: which hostname is a website,
+  the storage format (one `chrome.storage.local` item `site:<hostname>` per
+  website with a tweak off), and the on/off lookup. Loaded by the service
+  worker, the content scripts and the popup.
+- `popup.html`, `popup.css`, `popup.js` — the toolbar popup with the switches
+  for the active tab's website.
 - `ctrl-wheel-guard.js` — decides per Ctrl/Cmd + wheel event whether the
   browser zoom is blocked (the feature detection described above).
-- `content.js` — installs the guard on `window` at `document_start`.
-- `background.js` — service worker that reapplies per-tab zoom scope on every
-  navigation and for pre-existing tabs, and applies the audio focus decisions
-  on tab audio, mute, and close events.
+- `content.js` — installs the guard on `window` at `document_start` and turns
+  it off when the switch for the tab's website is off.
+- `zoom-scope.js` — the zoom settings for a tab: per-tab, or per-origin when
+  the switch is off.
+- `background.js` — service worker that reapplies the zoom scope on every
+  navigation, for pre-existing tabs and on a switch change, and applies the
+  audio focus decisions on tab audio, mute, URL, close and switch events.
 - `audio-focus.js` — decides which tabs to mute and unmute for audio focus.
   The service worker loads it with `importScripts`. The stack of muted tabs
   is kept in `chrome.storage.session` (permission `storage`), because the
@@ -89,3 +139,7 @@ without the extension.
   `node --test` (Node 18+, no dependencies).
 - `test/audio-focus.test.js` — tests for the audio focus decisions, run with
   `node --test`.
+- `test/site-settings.test.js` — tests for the website lookup and the stored
+  switches.
+- `test/per-site-tweaks.test.js` — tests that each tweak is on by default and
+  that switching it off for one website leaves other websites on.
