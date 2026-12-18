@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Zoom Tweaks (No Ctrl+Scroll, Per-Tab Zoom)",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Blocks Ctrl/Cmd + scroll zoom; per-tab zoom; mutes a playing tab while another tab plays. Each tweak can be turned off per site.",
-  "permissions": ["tabs", "storage"],
+  "permissions": ["tabs", "storage", "alarms"],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_title": "Zoom Tweaks: switches for this site",

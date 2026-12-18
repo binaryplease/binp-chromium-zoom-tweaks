@@ -44,8 +44,18 @@ function closed(tabId) {
   return { kind: "removed", tabId };
 }
 
+// These tests cover which tab mutes which. A threshold of 0 takes the decision
+// at the event itself; `audio-focus-threshold.test.js` covers the waiting.
 function plan(tabs, tabEvent, silencedStack = []) {
-  return planAudioFocus({ tabs, tabEvent, silencedStack, extensionId: EXTENSION_ID });
+  return planAudioFocus({
+    tabs,
+    tabEvent,
+    silencedStack,
+    heardSince: {},
+    now: 1000,
+    thresholdMilliseconds: 0,
+    extensionId: EXTENSION_ID,
+  });
 }
 
 test("a tab is heard only when it is audible and not muted", () => {

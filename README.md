@@ -11,8 +11,8 @@ Chromium-based browser — Chrome, Brave, Edge, Vivaldi, Opera, Arc:
 - **Per-tab zoom** — scopes zoom to the individual tab instead of the whole
   origin, so zooming one tab no longer changes every other tab on the same
   domain.
-- **Audio focus** — when a tab plays audio and you start audio in another
-  tab, the extension mutes the first tab. When the other tab stops (paused,
+- **Audio focus** — when a tab plays audio and another tab plays longer than
+  a threshold (3 seconds by default), the extension mutes the first tab. When the other tab stops (paused,
   ended, navigated away, muted by hand, or closed), the first tab is unmuted
   again. See below.
 
@@ -41,6 +41,8 @@ button in the toolbar.
   survive a browser restart and are not synced to other devices.
 - A change applies to open tabs of the website right away; reloading is not
   needed.
+- The popup also has the audio focus threshold, below the switches. It is one
+  value for all websites; see "Audio focus".
 
 What each switch does when it is off for a website:
 
@@ -58,6 +60,20 @@ Since 1.3.0 only the tab whose audio started last is heard. The feature is
 on for every website unless you switch "Audio focus" off for a website in the
 popup (see "Per-site switches").
 
+Since 1.5.0 a tab is muted only after the other tab has played for a
+threshold. Until then both tabs are heard.
+
+- The default is 3 seconds. Set your own value in the popup under "Audio
+  focus threshold", in seconds, for example `3.5` (`3,5` works too). The field
+  accepts 0 to 86400. With 0 the tab is muted as soon as the other tab starts.
+- A tab that Chromium reports as quiet before the threshold mutes nothing. If
+  it plays again, its time counts from zero.
+- Chromium reports a tab as playing for about 2 seconds after its sound ends,
+  and the extension cannot see the end earlier. These 2 seconds count towards
+  the threshold: with 3 seconds, sounds up to about 1 second never mute another
+  tab. To ignore sounds of up to 3 seconds, set the threshold to 5.
+- A new threshold applies right away, also to a tab that is already playing.
+
 - The extension mutes the tab. It does not pause the media: the muted tab
   keeps playing silently, and it continues with sound at its current
   position when it is unmuted.
@@ -66,7 +82,7 @@ popup (see "Per-site switches").
 - The extension only unmutes tabs it muted itself. A tab you muted by hand
   stays muted, also when you mute it by hand after the extension muted it.
 - Unmuting a muted tab by hand counts as starting audio there: the tab that
-  was playing is muted instead.
+  was playing is muted instead, after the threshold.
 - Chromium reports a tab as quiet a few seconds after its audio stops, so
   the muted tab comes back after that delay.
 
@@ -120,8 +136,12 @@ milliseconds after the page starts loading, the guard runs with its default
   the storage format (one `chrome.storage.local` item `site:<hostname>` per
   website with a tweak off), and the on/off lookup. Loaded by the service
   worker, the content scripts and the popup.
+- `audio-focus-settings.js` — the audio focus threshold: the default, the
+  storage format (the `chrome.storage.local` item
+  `audioFocusThresholdSeconds`), and the check of the input text. Loaded by the
+  service worker and the popup.
 - `popup.html`, `popup.css`, `popup.js` — the toolbar popup with the switches
-  for the active tab's website.
+  for the active tab's website and the audio focus threshold.
 - `ctrl-wheel-guard.js` — decides per Ctrl/Cmd + wheel event whether the
   browser zoom is blocked (the feature detection described above).
 - `content.js` — installs the guard on `window` at `document_start` and turns
@@ -130,15 +150,20 @@ milliseconds after the page starts loading, the guard runs with its default
   the switch is off.
 - `background.js` — service worker that reapplies the zoom scope on every
   navigation, for pre-existing tabs and on a switch change, and applies the
-  audio focus decisions on tab audio, mute, URL, close and switch events.
+  audio focus decisions on tab audio, mute, URL, close and settings events. It
+  checks the threshold with a timer, and with an alarm (permission `alarms`)
+  for a check that is due after the service worker has stopped.
 - `audio-focus.js` — decides which tabs to mute and unmute for audio focus.
   The service worker loads it with `importScripts`. The stack of muted tabs
-  is kept in `chrome.storage.session` (permission `storage`), because the
-  service worker stops while audio plays.
+  and the start times of the playing tabs are kept in `chrome.storage.session`
+  (permission `storage`), because the service worker stops while audio plays.
 - `test/ctrl-wheel-guard.test.js` — tests for the guard, run with
   `node --test` (Node 18+, no dependencies).
 - `test/audio-focus.test.js` — tests for the audio focus decisions, run with
   `node --test`.
+- `test/audio-focus-threshold.test.js` — tests for the threshold: the input
+  text, the stored value, and the service worker's timing with a simulated
+  clock and simulated tabs.
 - `test/site-settings.test.js` — tests for the website lookup and the stored
   switches.
 - `test/per-site-tweaks.test.js` — tests that each tweak is on by default and

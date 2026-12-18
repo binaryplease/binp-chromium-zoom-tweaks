@@ -154,9 +154,9 @@ test("the popup has exactly one switch per tweak", () => {
   assert.deepEqual(switchTweakIds.sort(), [...TWEAK_IDS].sort());
 });
 
-test("the manifest declares 1.4.0, the popup, and loads site-settings.js first", () => {
+test("the manifest declares 1.5.0, the popup, and loads site-settings.js first", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "manifest.json"), "utf8"));
-  assert.equal(manifest.version, "1.4.0");
+  assert.equal(manifest.version, "1.5.0");
   assert.equal(manifest.action.default_popup, "popup.html");
   assert.ok(manifest.description.length <= 132);
   assert.deepEqual(manifest.content_scripts[0].js, [

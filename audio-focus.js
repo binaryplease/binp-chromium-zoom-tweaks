@@ -1,11 +1,14 @@
 // Decides which tabs to mute and unmute so that only the most recently started
-// audio is heard.
+// audio is heard, once it has played for the threshold the user configured.
 //
 // The rules:
 // - A tab is "heard" when Chromium reports it audible and it is not muted.
-// - When a tab starts to be heard (its audio starts, or the user unmutes it),
-//   every other heard tab is muted. The extension remembers those tabs on a
-//   stack, newest on top.
+// - The extension records when each tab started to be heard (its audio starts,
+//   or the user unmutes it). Once a tab has been heard for the threshold, every
+//   heard tab that started before it is muted. The extension remembers those
+//   tabs on a stack, newest on top.
+// - A tab that stops before the threshold mutes nothing. If it plays again, its
+//   time counts from zero.
 // - When no tab is heard any more (the playing tab paused, ended, navigated
 //   away, was muted by hand, or was closed), the extension unmutes tabs from
 //   the top of the stack until one of them is audible again.
@@ -18,8 +21,9 @@
 // muted does not count as starting playback while it stays muted.
 //
 // Every function here is pure: it takes a snapshot of the tabs (the objects
-// `chrome.tabs.query` returns) and the stack of tab ids, and returns the tab
-// ids to change plus the new stack. `background.js` applies the result.
+// `chrome.tabs.query` returns), the stack of tab ids and the recorded start
+// times, and returns the tab ids to change, the new stack, the new start times
+// and the time of the next check. `background.js` applies the result.
 
 function isTabMuted(tab) {
   return Boolean(tab.mutedInfo && tab.mutedInfo.muted);
@@ -68,30 +72,64 @@ function reconcileSilencedStack(tabs, silencedStack, extensionId) {
   return [...lostTabIds, ...keptStack];
 }
 
-// A tab started to be heard: mute every other heard tab and push it on the
-// stack, so it comes back once the new audio stops.
-function planSilenceOthers(tabs, startedTabId, silencedStack) {
-  const tabIdsToMute = tabs
-    .filter((tab) => tab.id !== startedTabId && isTabHeard(tab))
-    .map((tab) => tab.id);
-  const remainingStack = silencedStack.filter(
-    (tabId) => tabId !== startedTabId && !tabIdsToMute.includes(tabId)
+// Returns the start time (in milliseconds) of every tab that is heard, by tab
+// id. Tabs that are not heard have no entry.
+//
+// A heard tab without a recorded start was already playing before this event:
+// it played before the extension was installed, the extension has just unmuted
+// it, or its own event is still queued and will set the start. It counts as
+// started 1 ms before the event, so the tab that starts now is the newer one.
+function updateHeardSince(tabs, tabEvent, heardSince, now, extensionId) {
+  const updatedHeardSince = {};
+  for (const tab of tabs.filter(isTabHeard)) {
+    const startsNow =
+      tabEvent.kind === "updated" &&
+      tabEvent.tabId === tab.id &&
+      startsToBeHeard(tabEvent.changeInfo, tab, extensionId);
+    updatedHeardSince[tab.id] = startsNow ? now : (heardSince[tab.id] ?? now - 1);
+  }
+  return updatedHeardSince;
+}
+
+// Mutes every heard tab that started before a tab that has reached the
+// threshold, and pushes it on the stack, so it comes back once the newer audio
+// stops. Tabs that started later keep playing: their own time still counts.
+function planSilenceOlder(heardSince, silencedStack, now, thresholdMilliseconds) {
+  const startTimes = Object.values(heardSince);
+  const newestStartAtThreshold = Math.max(
+    ...startTimes.filter((startTime) => now - startTime >= thresholdMilliseconds)
   );
+  const tabIdsToMute = Object.keys(heardSince)
+    .map(Number)
+    .filter((tabId) => heardSince[tabId] < newestStartAtThreshold)
+    .sort((firstTabId, secondTabId) => heardSince[firstTabId] - heardSince[secondTabId]);
   return {
     tabIdsToMute,
     tabIdsToUnmute: [],
-    silencedStack: [...remainingStack, ...tabIdsToMute],
+    silencedStack: [
+      ...silencedStack.filter((tabId) => !tabIdsToMute.includes(tabId)),
+      ...tabIdsToMute,
+    ],
   };
 }
 
-// Nothing may be heard any more: unmute from the top of the stack until an
-// audible tab is unmuted. Tabs that went quiet while muted are unmuted on the
+// The time at which the next heard tab reaches the threshold while an older tab
+// is still heard, or null when no tab is waiting to mute another one.
+function nextThresholdTime(heardSince, now, thresholdMilliseconds) {
+  const startTimes = Object.values(heardSince);
+  const oldestStart = Math.min(...startTimes);
+  const waitingStartTimes = startTimes.filter(
+    (startTime) => startTime > oldestStart && now - startTime < thresholdMilliseconds
+  );
+  return waitingStartTimes.length > 0
+    ? Math.min(...waitingStartTimes) + thresholdMilliseconds
+    : null;
+}
+
+// No tab is heard any more: unmute from the top of the stack until an audible
+// tab is unmuted. Tabs that went quiet while muted are unmuted on the
 // way, which returns them to the state they had before the extension acted.
 function planRestore(tabs, silencedStack) {
-  const unchanged = { tabIdsToMute: [], tabIdsToUnmute: [], silencedStack };
-  if (tabs.some(isTabHeard)) {
-    return unchanged;
-  }
   const remainingStack = [...silencedStack];
   const tabIdsToUnmute = [];
   while (remainingStack.length > 0) {
@@ -105,35 +143,42 @@ function planRestore(tabs, silencedStack) {
   return { tabIdsToMute: [], tabIdsToUnmute, silencedStack: remainingStack };
 }
 
-// Entry point for one tab event. `tabEvent` is either
-// `{ kind: "updated", tabId, changeInfo }`, `{ kind: "removed", tabId }`, or
-// `{ kind: "settingsChanged" }`; `tabs` is the snapshot taken after the event.
+// Entry point for one event. `tabEvent` is either
+// `{ kind: "updated", tabId, changeInfo }`, `{ kind: "removed", tabId }`,
+// `{ kind: "settingsChanged" }`, or `{ kind: "thresholdCheck" }`; `tabs` is the
+// snapshot taken after the event, and `now` is the time of the event.
+// `heardSince` is the value the previous call returned. When `nextCheckAt` in
+// the result is not null, the caller sends a "thresholdCheck" at that time.
 //
 // `excludedTabIds` are tabs whose site has "Audio focus" switched off. They
 // are left out of every decision: the extension never mutes them, and their
 // audio never mutes other tabs. An excluded tab that this extension muted
 // before its site was switched off is unmuted.
-function planAudioFocus({ tabs, tabEvent, silencedStack, extensionId, excludedTabIds = [] }) {
+function planAudioFocus({
+  tabs,
+  tabEvent,
+  silencedStack,
+  heardSince,
+  now,
+  thresholdMilliseconds,
+  extensionId,
+  excludedTabIds = [],
+}) {
   const includedTabs = tabs.filter((tab) => !excludedTabIds.includes(tab.id));
   const releasedTabIds = tabs
     .filter((tab) => excludedTabIds.includes(tab.id) && isMutedByExtension(tab, extensionId))
     .map((tab) => tab.id);
-  const focusPlan = planIncludedTabs(includedTabs, tabEvent, silencedStack, extensionId);
+  const reconciledStack = reconcileSilencedStack(includedTabs, silencedStack, extensionId);
+  const updatedHeardSince = updateHeardSince(includedTabs, tabEvent, heardSince, now, extensionId);
+  const focusPlan = includedTabs.some(isTabHeard)
+    ? planSilenceOlder(updatedHeardSince, reconciledStack, now, thresholdMilliseconds)
+    : planRestore(includedTabs, reconciledStack);
   return {
     ...focusPlan,
     tabIdsToUnmute: [...releasedTabIds, ...focusPlan.tabIdsToUnmute],
+    heardSince: updatedHeardSince,
+    nextCheckAt: nextThresholdTime(updatedHeardSince, now, thresholdMilliseconds),
   };
-}
-
-function planIncludedTabs(tabs, tabEvent, silencedStack, extensionId) {
-  const reconciledStack = reconcileSilencedStack(tabs, silencedStack, extensionId);
-  if (tabEvent.kind === "updated") {
-    const updatedTab = tabs.find((tab) => tab.id === tabEvent.tabId);
-    if (updatedTab && startsToBeHeard(tabEvent.changeInfo, updatedTab, extensionId)) {
-      return planSilenceOthers(tabs, updatedTab.id, reconciledStack);
-    }
-  }
-  return planRestore(tabs, reconciledStack);
 }
 
 // Exported for `node --test`; in the browser `background.js` loads this file
@@ -144,8 +189,6 @@ if (typeof module !== "undefined" && module.exports) {
     isMutedByExtension,
     startsToBeHeard,
     reconcileSilencedStack,
-    planSilenceOthers,
-    planRestore,
     planAudioFocus,
   };
 }

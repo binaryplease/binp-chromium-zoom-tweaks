@@ -43,7 +43,30 @@
 
     <p id="status" class="status" role="status"></p>
 
+    <section class="all-sites" aria-labelledby="all-sites-label">
+      <h2 class="label" id="all-sites-label">For all websites</h2>
+      <div class="setting">
+        <div class="tweak-text">
+          <label class="tweak-name" for="threshold-input">Audio focus threshold</label>
+          <span class="tweak-description" id="threshold-description">A tab is muted once another tab has played longer than this.</span>
+        </div>
+        <span class="threshold-field">
+          <input
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            id="threshold-input"
+            aria-describedby="threshold-unit threshold-description threshold-status"
+            disabled
+          />
+          <span id="threshold-unit">seconds</span>
+        </span>
+      </div>
+      <p id="threshold-status" class="status" role="status"></p>
+    </section>
+
     <script src="site-settings.js"></script>
+    <script src="audio-focus-settings.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

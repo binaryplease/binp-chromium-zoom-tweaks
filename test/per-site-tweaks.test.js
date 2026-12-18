@@ -113,11 +113,15 @@ function mutedByExtension(tab) {
   };
 }
 
+// A threshold of 0 takes the decision at the event itself.
 function planWithSettings(tabs, tabEvent, storedItems, silencedStack = []) {
   return planAudioFocus({
     tabs,
     tabEvent,
     silencedStack,
+    heardSince: {},
+    now: 1000,
+    thresholdMilliseconds: 0,
     extensionId: EXTENSION_ID,
     excludedTabIds: tabIdsWithTweakOff(tabs, storedItems, "audioFocus"),
   });
